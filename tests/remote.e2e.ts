@@ -3,7 +3,7 @@ import { expect } from 'e2e';
 
 test('channel up and down wrap around the lineup', async ({ app, screen }) => {
   await app.open();
-  await screen.getByRole('button', 'Open the remote').tap();
+  await screen.getByRole('button', 'Remote').tap();
   const channel = screen.getByTestId('now-playing-channel');
 
   await screen.getByRole('button', 'Channel up').tap();
@@ -17,7 +17,7 @@ test('channel up and down wrap around the lineup', async ({ app, screen }) => {
 
 test('tune goes to a listed channel and rejects an empty one', async ({ app, screen }) => {
   await app.open();
-  await screen.getByRole('button', 'Open the remote').tap();
+  await screen.getByRole('button', 'Remote').tap();
 
   await screen.getByTestId('tune-input').fill('9');
   await screen.getByRole('button', 'Tune').tap();
@@ -31,7 +31,7 @@ test('tune goes to a listed channel and rejects an empty one', async ({ app, scr
 
 test('favorites add and remove the current channel', async ({ app, screen }) => {
   await app.open();
-  await screen.getByRole('button', 'Open the remote').tap();
+  await screen.getByRole('button', 'Remote').tap();
   await expect(screen.getByText('No favorites yet.')).toBeVisible();
 
   await screen.getByRole('button', 'Add to favorites').tap();

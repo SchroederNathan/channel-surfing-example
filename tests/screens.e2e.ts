@@ -9,14 +9,18 @@ describe('screens', { tags: ['screens'] }, () => {
     await app.open();
     await expect(screen.getByText('Open a PR channel')).toBeVisible();
     await expect(screen).toHaveScreenshot('home.png', {
-      // These values change with each build.
-      mask: [screen.getByTestId('detail-update-id'), screen.getByTestId('detail-created-at')],
+      // These values change with each build or launch.
+      mask: [
+        screen.getByTestId('detail-update-id'),
+        screen.getByTestId('detail-created-at'),
+        screen.getByTestId('detail-launch-duration'),
+      ],
     });
   });
 
   test('remote', async ({ app, screen }) => {
     await app.open();
-    await screen.getByRole('button', 'Open the remote').tap();
+    await screen.getByRole('button', 'Remote').tap();
     await expect(screen.getByTestId('now-playing-channel')).toHaveText('CH 2');
     await expect(screen).toHaveScreenshot('remote.png');
   });

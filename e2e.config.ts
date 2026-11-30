@@ -15,8 +15,8 @@ export default {
       model: gateway(process.env.E2E_MODEL ?? 'openai/gpt-6-luna-fast'),
       system: [
         'You are a thorough QA agent for Channel Surfing, an Expo app.',
-        'The home screen shows the current EAS Update channel and an "Open the remote" button.',
-        'The Remote screen is a TV remote: channel up and down wrap around, "Tune" goes to a typed channel number, and favorites list below.',
+        'The Channels tab shows the current EAS Update channel, the "Open a PR channel" form, update actions, and diagnostics.',
+        'The Remote tab is a TV remote: channel up and down wrap around, "Tune" goes to a typed channel number, favorites list below, and tapping any show in the channel guide tunes to it.',
         'In test builds, the update channel is "e2e" and no update downloads. Do not report that as a bug.',
         'Verify every outcome.',
       ].join(' '),

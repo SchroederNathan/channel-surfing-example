@@ -26,3 +26,10 @@ export function tagInitialSurfPath(path: string, initial: boolean): string {
   if (!initial || !SURF_PATH.test(path)) return path;
   return `${path}${path.includes('?') ? '&' : '?'}${INITIAL_LAUNCH_PARAM}=1`;
 }
+
+export function orderChannels(fetched: readonly string[], first?: string | null): string[] {
+  const uniqueOthers = Array.from(new Set(fetched.filter((name) => name && name !== first))).sort((a, b) =>
+    a.localeCompare(b),
+  );
+  return first ? [first, ...uniqueOthers] : uniqueOthers;
+}

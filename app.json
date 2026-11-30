@@ -3,11 +3,12 @@
     "name": "Channel Surfing",
     "slug": "channel-surfing",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "channelsurfing",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "supportsTablet": true,
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.nathanschroeder.channelsurfing",
       "config": {
@@ -22,6 +23,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize",
       "package": "com.exponathan.channelsurfing"
     },
     "web": {

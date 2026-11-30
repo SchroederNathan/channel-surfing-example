@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
-import { equal, ok } from 'node:assert/strict';
-import { BUILD_CHANNEL, parseChannelName, prChannel, surfLink, tagInitialSurfPath } from './channel.ts';
+import { deepEqual, equal, ok } from 'node:assert/strict';
+import { BUILD_CHANNEL, orderChannels, parseChannelName, prChannel, surfLink, tagInitialSurfPath } from './channel.ts';
 
 test('accepts production and pr-<positive integer>', () => {
   for (const name of ['production', 'pr-1', 'pr-12', 'pr-9999999']) {
@@ -61,4 +61,11 @@ test('tags only the initial surf link', () => {
   equal(tagInitialSurfPath('channelsurfing://surf?channel=pr-1', false), 'channelsurfing://surf?channel=pr-1');
   equal(tagInitialSurfPath('channelsurfing://remote', true), 'channelsurfing://remote');
   equal(tagInitialSurfPath('channelsurfing://surfboard', true), 'channelsurfing://surfboard');
+});
+
+test('orders channels with the active channel first and deduplicates the rest', () => {
+  deepEqual(orderChannels(['pr-12', 'production', 'pr-2', 'pr-12'], 'pr-2'), ['pr-2', 'pr-12', 'production']);
+  deepEqual(orderChannels(['pr-12', 'production'], 'e2e'), ['e2e', 'pr-12', 'production']);
+  deepEqual(orderChannels(['pr-12', 'production'], null), ['pr-12', 'production']);
+  deepEqual(orderChannels([], 'production'), ['production']);
 });

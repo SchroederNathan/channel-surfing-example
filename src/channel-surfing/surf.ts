@@ -1,103 +1,170 @@
 import * as Updates from 'expo-updates';
 import { useCallback, useRef, useState } from 'react';
 
-import { BUILD_CHANNEL, type ChannelName, parseChannelName } from '@/channel-surfing/channel';
-import { variantColor } from '@/theme';
+import { BUILD_CHANNEL, type ChannelName } from '@/channel-surfing/channel';
+import { describeError, describeNotAvailable } from '@/channel-surfing/describe';
+import {
+  canRunUpdateActions,
+  reloadApp,
+  runningChannel,
+  unavailableActionsMessage,
+} from '@/channel-surfing/updates';
 
 export type SurfState =
   | { phase: 'idle' }
-  | { phase: 'checking'; channel: ChannelName }
-  | { phase: 'downloading'; channel: ChannelName }
-  | { phase: 'reloading'; channel: ChannelName }
-  | { phase: 'up-to-date'; channel: ChannelName }
-  | { phase: 'no-update'; channel: ChannelName; message: string }
-  | { phase: 'error'; channel: ChannelName; message: string };
+  | { phase: 'checking'; channel: string; reset?: boolean }
+  | { phase: 'downloading'; channel: string; reset?: boolean }
+  | { phase: 'reloading'; channel: string; reset?: boolean }
+  | { phase: 'up-to-date'; channel: string }
+  | { phase: 'no-update'; channel: string; message: string }
+  | { phase: 'emergency-launch'; channel: string; message: string }
+  | { phase: 'error'; channel: string; message: string };
 
-export const runningChannel: ChannelName | null = parseChannelName(Updates.channel);
+export { runningChannel };
 
-const NOT_AVAILABLE_REASONS: Record<Updates.UpdateCheckResultNotAvailableReason, string> = {
-  noUpdateAvailableOnServer: 'the server has no update for this runtime version and platform',
-  updateRejectedBySelectionPolicy: 'the update does not match this build',
-  updatePreviouslyFailed: 'the update failed to launch on this device before',
-  rollbackRejectedBySelectionPolicy: 'the rollback does not match this build',
-  rollbackNoEmbeddedConfiguration: 'the rollback has no embedded update to return to',
-};
-
-export function isBusy(state: SurfState): boolean {
+export function isBusy(
+  state: SurfState,
+): state is Extract<SurfState, { phase: 'checking' | 'downloading' | 'reloading' }> {
   return state.phase === 'checking' || state.phase === 'downloading' || state.phase === 'reloading';
 }
 
-function overrideChannel(channel: string | null): void {
-  Updates.setUpdateRequestHeadersOverride(
-    channel === null || channel === BUILD_CHANNEL ? null : { 'expo-channel-name': channel },
-  );
+function restoreRunningChannel(): void {
+  const override = runningChannel ? { 'expo-channel-name': runningChannel } : null;
+  Updates.setUpdateRequestHeadersOverride(override);
 }
 
-async function runSurf(target: ChannelName, emit: (state: SurfState) => void): Promise<void> {
-  if (!Updates.isEnabled) {
-    emit({
-      phase: 'error',
-      channel: target,
-      message: 'Channel surfing needs a release build. expo-updates is disabled here (dev server or Expo Go).',
-    });
+async function runSurfTo(target: string, emit: (state: SurfState) => void): Promise<void> {
+  if (!canRunUpdateActions) {
+    emit({ phase: 'error', channel: target, message: unavailableActionsMessage() });
     return;
   }
 
   try {
-    overrideChannel(target);
+    Updates.setUpdateRequestHeadersOverride({ 'expo-channel-name': target });
     emit({ phase: 'checking', channel: target });
     const check = await Updates.checkForUpdateAsync();
 
     if (!check.isAvailable && !check.isRollBackToEmbedded) {
+      restoreRunningChannel();
+
       // After reloadAsync, iOS can deliver the same initial deep link again. Landing here
-      // instead of reloading is what stops that second pass from looping.
+      // instead of reloading stops that pass from looping.
       if (target === Updates.channel) {
         emit({ phase: 'up-to-date', channel: target });
         return;
       }
-      // Leaving a PR channel must reload even with nothing new to download. The cleared
-      // override takes effect on reload, as the Expo docs' switch-back flow does.
-      if (target !== BUILD_CHANNEL) {
-        overrideChannel(Updates.channel);
-        emit({
-          phase: 'no-update',
-          channel: target,
-          message: `No compatible update on ${target} for runtime ${Updates.runtimeVersion ?? 'unknown'}: ${NOT_AVAILABLE_REASONS[check.reason]}. Still on ${Updates.channel ?? 'the build channel'}.`,
-        });
-        return;
-      }
-    } else {
-      emit({ phase: 'downloading', channel: target });
-      await Updates.fetchUpdateAsync();
+
+      const reason = describeNotAvailable(check.reason);
+      emit({
+        phase: 'no-update',
+        channel: target,
+        message: `${reason} The app stays on "${runningChannel ?? 'its build'}".`,
+      });
+      return;
+    }
+
+    emit({ phase: 'downloading', channel: target });
+    await Updates.fetchUpdateAsync();
+
+    if (Updates.isEmergencyLaunch) {
+      emit({
+        phase: 'emergency-launch',
+        channel: target,
+        message: 'This launch fell back to the embedded bundle, so reload cannot work. Close and reopen the app to finish.',
+      });
+      return;
     }
 
     emit({ phase: 'reloading', channel: target });
-    await Updates.reloadAsync({
-      reloadScreenOptions: {
-        backgroundColor: variantColor(target === BUILD_CHANNEL ? 'production' : 'pr'),
-        spinner: { enabled: true, color: '#ffffff', size: 'large' },
-        fade: true,
-      },
-    });
+    await reloadApp();
   } catch (error) {
-    overrideChannel(Updates.channel);
-    emit({ phase: 'error', channel: target, message: error instanceof Error ? error.message : String(error) });
+    restoreRunningChannel();
+    emit({ phase: 'error', channel: target, message: describeError(error) });
   }
 }
 
-export function useChannelSurf(): { state: SurfState; surf: (channel: ChannelName) => void } {
+async function runResetToBuildChannel(emit: (state: SurfState) => void): Promise<void> {
+  const label = "the build's own channel";
+  if (!canRunUpdateActions) {
+    emit({ phase: 'error', channel: label, message: unavailableActionsMessage() });
+    return;
+  }
+
+  try {
+    Updates.setUpdateRequestHeadersOverride(null);
+    emit({ phase: 'checking', channel: label, reset: true });
+    const check = await Updates.checkForUpdateAsync();
+
+    if (check.isAvailable || check.isRollBackToEmbedded) {
+      emit({ phase: 'downloading', channel: label, reset: true });
+      await Updates.fetchUpdateAsync();
+    }
+
+    if (Updates.isEmergencyLaunch) {
+      emit({
+        phase: 'emergency-launch',
+        channel: label,
+        message: 'This launch fell back to the embedded bundle, so reload cannot work. Close and reopen the app to finish.',
+      });
+      return;
+    }
+
+    // Leaving an overridden channel must reload even with nothing new to download so the cleared
+    // override takes effect on the build's own channel.
+    emit({ phase: 'reloading', channel: label, reset: true });
+    await reloadApp();
+  } catch (error) {
+    emit({ phase: 'error', channel: label, message: describeError(error) });
+  }
+}
+
+export function useChannelSurf() {
   const [state, setState] = useState<SurfState>({ phase: 'idle' });
   const inFlight = useRef(false);
 
-  const surf = useCallback((channel: ChannelName) => {
+  const surfTo = useCallback((channel: string) => {
     if (inFlight.current) return;
     inFlight.current = true;
-    runSurf(channel, setState).finally(() => {
+    runSurfTo(channel, setState).finally(() => {
       inFlight.current = false;
     });
   }, []);
 
-  return { state, surf };
+  const resetToBuildChannel = useCallback(() => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    runResetToBuildChannel(setState).finally(() => {
+      inFlight.current = false;
+    });
+  }, []);
+
+  const surfDeepLink = useCallback(
+    (channel: ChannelName) => {
+      if (channel === BUILD_CHANNEL && Updates.channel !== BUILD_CHANNEL) {
+        resetToBuildChannel();
+      } else {
+        surfTo(channel);
+      }
+    },
+    [resetToBuildChannel, surfTo],
+  );
+
+  const clearState = useCallback(() => {
+    if (!inFlight.current) {
+      setState({ phase: 'idle' });
+    }
+  }, []);
+
+  const pendingChannel = isBusy(state) ? state.channel : null;
+
+  return {
+    state,
+    pendingChannel,
+    surfTo,
+    resetToBuildChannel,
+    surfDeepLink,
+    clearState,
+  };
 }
 
 export function describeSurf(state: SurfState): string | null {
@@ -105,14 +172,21 @@ export function describeSurf(state: SurfState): string | null {
     case 'idle':
       return null;
     case 'checking':
-      return `Checking ${state.channel} for an update…`;
+      return state.reset
+        ? "Checking the build's own channel for an update…"
+        : `Checking ${state.channel} for an update…`;
     case 'downloading':
-      return `Downloading the latest ${state.channel} update…`;
+      return state.reset
+        ? "Downloading the build channel's latest update…"
+        : `Downloading the latest ${state.channel} update…`;
     case 'reloading':
-      return `Reloading into ${state.channel}…`;
+      return state.reset
+        ? "Reloading into the build's own channel…"
+        : `Reloading into ${state.channel}…`;
     case 'up-to-date':
       return `Already running the latest ${state.channel} update.`;
     case 'no-update':
+    case 'emergency-launch':
     case 'error':
       return state.message;
   }

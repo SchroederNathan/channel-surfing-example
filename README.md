@@ -11,20 +11,9 @@ To read more:
 - [EAS Update](https://docs.expo.dev/eas-update/introduction/) and [EAS Workflows](https://docs.expo.dev/eas/workflows/introduction/)
 - Reference implementation: [entiendoNull/expo-demo-channel-surfing](https://github.com/entiendoNull/expo-demo-channel-surfing)
 
-### iPhone
-
 <p>
-  <img src="docs/screenshots/channels-iphone.png" width="200" alt="Channels tab on iPhone (light mode)" />
-  <img src="docs/screenshots/channels-iphone-dark.png" width="200" alt="Channels tab on iPhone (dark mode)" />
-  <img src="docs/screenshots/remote-iphone.png" width="200" alt="Remote tab on iPhone" />
-</p>
-
-### iPhone Duo (folded, unfolded portrait, unfolded landscape)
-
-<p>
-  <img src="docs/screenshots/remote-duo-folded.png" width="185" alt="Remote tab on iPhone Duo folded cover display" />
-  <img src="docs/screenshots/channels-duo-portrait.png" width="240" alt="Channels tab dual-pane layout on iPhone Duo unfolded portrait" />
-  <img src="docs/screenshots/remote-duo-landscape.png" width="320" alt="Remote tab dual-pane layout on iPhone Duo unfolded landscape" />
+  <img src="docs/screenshots/channels-iphone.png" width="220" alt="Channels tab on iPhone" />
+  <img src="docs/screenshots/remote-iphone.png" width="220" alt="Remote tab on iPhone" />
 </p>
 
 ## How it works
@@ -45,7 +34,7 @@ At runtime, the app switches channels through `Updates.setUpdateRequestHeadersOv
 
 ### Native UI & iPhone Duo support
 
-- Built with platform-native primitives: `@expo/ui` (`FieldGroup`, `Button`, `TextInput`, `Collapsible`, `BottomSheet`, `Icon`), `NativeTabs` (`expo-router/native-tabs`), native `Stack` large titles and iOS `Stack.Toolbar`, Liquid Glass (`expo-glass-effect`), semantic `Color` tokens, `expo-clipboard`, and `expo-haptics`.
+- Built with platform-native primitives: `@expo/ui` (`FieldGroup`, `Button`, `TextInput`, `Collapsible`, `BottomSheet`, `Icon`), `NativeTabs` (`expo-router/native-tabs`), native `Stack` large titles and iOS `Stack.Toolbar`, semantic `Color` tokens, `expo-clipboard`, and `expo-haptics`.
 - Configured for **iPhone Duo** and tablets (`orientation: "default"`, `ios.supportsTablet: true`) with dynamic `useWindowDimensions()` + `useSafeAreaInsets()` layouts:
   - **iPhone & iPhone Duo cover screen (folded):** Single-column native forms and controls that respect iPhone Duo's asymmetric vertical system rail safe area.
   - **iPhone Duo unfolded (portrait & landscape) & iPad:** Adaptive dual-pane layouts — switcher + actions beside live diagnostics on **Channels**, and broadcast monitor + controls beside favorites + full channel guide on **Remote**.

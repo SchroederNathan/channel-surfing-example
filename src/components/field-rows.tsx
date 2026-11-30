@@ -1,8 +1,35 @@
 import { Button, Column, Icon, Row, Spacer, Text, type IconProps } from '@expo/ui';
 
+import {
+  fullRowHitModifiers,
+  fullRowWidthModifiers,
+  fullRowWidthStyle,
+} from '@/components/row-hit-modifiers';
 import { AppIcons } from '@/constants/icons';
 import { useCopy } from '@/hooks/use-copy';
-import { monoFont, useUiColors } from '@/theme';
+import { monoFont, spacing, useUiColors } from '@/theme';
+
+export const DEFAULT_ICON_SLOT_WIDTH = 24;
+
+export function LeadingIconSlot({
+  name,
+  size = 18,
+  color,
+  width = DEFAULT_ICON_SLOT_WIDTH,
+}: {
+  name: IconProps['name'];
+  size?: number;
+  color: string;
+  width?: number;
+}) {
+  return (
+    <Row alignment="center" style={{ width }}>
+      <Spacer flexible />
+      <Icon name={name} size={size} color={color} />
+      <Spacer flexible />
+    </Row>
+  );
+}
 
 export function KeyValueRow({
   label,
@@ -22,11 +49,18 @@ export function KeyValueRow({
   const ui = useUiColors();
 
   return (
-    <Row alignment="center" spacing={6} style={{ width: '100%' }}>
+    <Row
+      alignment="center"
+      spacing={spacing.sm}
+      style={{ ...fullRowWidthStyle, paddingVertical: spacing.xs }}
+      modifiers={fullRowWidthModifiers}
+    >
       <Text textStyle={{ color: ui.label, fontSize: 15 }}>{label}</Text>
       {onInfo ? (
         <Button variant="text" onPress={onInfo} testID={`${label.toLowerCase().replaceAll(' ', '-')}-info`}>
-          <Icon name={AppIcons.info} size={15} color={ui.tint} />
+          <Row alignment="center" style={{ paddingHorizontal: spacing.xs, paddingVertical: spacing.xxs }}>
+            <Icon name={AppIcons.info} size={15} color={ui.tint} />
+          </Row>
         </Button>
       ) : null}
       <Spacer flexible />
@@ -65,15 +99,25 @@ export function CopyableRow({
   const { copied, copy } = useCopy();
 
   return (
-    <Column alignment="start" spacing={4} style={{ width: '100%', paddingVertical: 2 }}>
-      <Row alignment="center" spacing={8} style={{ width: '100%' }}>
-        <Text numberOfLines={1} textStyle={{ color: ui.label, fontSize: 16 }}>
+    <Column
+      alignment="start"
+      spacing={spacing.xs}
+      style={{ ...fullRowWidthStyle, paddingVertical: spacing.xs }}
+      modifiers={fullRowWidthModifiers}
+    >
+      <Row
+        alignment="center"
+        spacing={spacing.sm}
+        style={fullRowWidthStyle}
+        modifiers={fullRowWidthModifiers}
+      >
+        <Text numberOfLines={1} textStyle={{ color: ui.label, fontSize: 15 }}>
           {label}
         </Text>
         <Spacer flexible />
         {copyable ? (
           <Button variant="text" onPress={() => copy(value)}>
-            <Row alignment="center" spacing={4}>
+            <Row alignment="center" spacing={spacing.xs}>
               <Icon name={copied ? AppIcons.copied : AppIcons.copy} size={13} color={ui.tint} />
               <Text textStyle={{ color: ui.tint, fontSize: 14, fontWeight: '500' }}>
                 {copied ? 'Copied' : 'Copy'}
@@ -99,6 +143,8 @@ export function CopyableRow({
 
 export function NativeActionRow({
   icon,
+  iconSize = 18,
+  iconSlotWidth = DEFAULT_ICON_SLOT_WIDTH,
   label,
   detail,
   disabled,
@@ -108,6 +154,8 @@ export function NativeActionRow({
   onPress,
 }: {
   icon?: IconProps['name'];
+  iconSize?: number;
+  iconSlotWidth?: number;
   label: string;
   detail?: string;
   disabled?: boolean;
@@ -122,8 +170,15 @@ export function NativeActionRow({
 
   return (
     <Button variant="text" disabled={disabled} onPress={onPress} testID={testID}>
-      <Row alignment="center" spacing={10} style={{ width: '100%' }}>
-        {icon ? <Icon name={icon} size={18} color={resolvedColor} /> : null}
+      <Row
+        alignment="center"
+        spacing={spacing.control}
+        style={{ ...fullRowWidthStyle, paddingVertical: spacing.xs }}
+        modifiers={fullRowHitModifiers}
+      >
+        {icon ? (
+          <LeadingIconSlot name={icon} size={iconSize} color={resolvedColor} width={iconSlotWidth} />
+        ) : null}
         <Text numberOfLines={1} textStyle={{ color: resolvedColor, fontSize: 16, fontWeight: '500' }}>
           {label}
         </Text>

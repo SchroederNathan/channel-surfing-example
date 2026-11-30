@@ -55,7 +55,8 @@ export function SurfScreen() {
         alignItems: 'center',
         paddingLeft: spacing.lg + insets.left,
         paddingRight: spacing.lg + insets.right,
-        paddingVertical: spacing.lg,
+        paddingTop: spacing.lg,
+        paddingBottom: spacing.lg + (process.env.EXPO_OS === 'ios' ? 0 : insets.bottom),
       }}
     >
       <View
@@ -86,23 +87,27 @@ export function SurfScreen() {
         ) : null}
 
         {channel === null ? (
-          <View style={{ gap: spacing.xs }}>
+          <View style={{ gap: spacing.sm }}>
             <Text style={[type.title, { color: colors.label }]}>Invalid channel</Text>
             <Text selectable style={[type.body, { color: colors.destructive }]}>
               {`"${params.channel ?? ''}" is not a channel this app can switch to. Use production or pr-<number>.`}
             </Text>
           </View>
         ) : (
-          <View style={{ gap: spacing.xs }}>
+          <View style={{ gap: spacing.sm }}>
             <Text style={[type.title, { color: colors.label, fontFamily: monoFont }]}>{channel}</Text>
             <SurfStatus state={state} />
           </View>
         )}
 
         {stuck ? (
-          <Host ignoreSafeArea="all" matchContents={{ vertical: true }} style={{ width: '100%', paddingTop: spacing.xs }}>
+          <Host
+            ignoreSafeArea="all"
+            matchContents={{ vertical: true }}
+            style={{ width: '100%', paddingTop: spacing.sm }}
+          >
             <Button variant="filled" onPress={() => router.replace('/')}>
-              <Row alignment="center" style={{ width: '100%', paddingVertical: 4 }}>
+              <Row alignment="center" style={{ width: '100%', paddingVertical: spacing.xs }}>
                 <Spacer flexible />
                 <UIText textStyle={{ color: ui.onAccent, fontSize: 16, fontWeight: '600' }}>Back home</UIText>
                 <Spacer flexible />

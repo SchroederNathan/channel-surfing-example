@@ -6,7 +6,7 @@ test.runIf(process.env.AI_GATEWAY_API_KEY)(
   'agent favorites a show by name',
   async ({ agent, app, screen }) => {
     await app.open();
-    await agent.act('open the remote, then add the channel that shows "Tide Tables Live" to favorites');
+    await agent.act('switch to the Remote tab, then add the channel that shows "Tide Tables Live" to favorites');
     await expect(screen.getByTestId('favorite-7')).toHaveText('CH 7 · Tide Tables Live');
   },
 );

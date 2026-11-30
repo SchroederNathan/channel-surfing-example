@@ -1,22 +1,28 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
 import { describeSurf, isBusy, type SurfState } from '@/channel-surfing/surf';
-import { usePalette } from '@/theme';
+import { colors, spacing, type } from '@/theme';
 
 export function SurfStatus({ state }: { state: SurfState }) {
-  const palette = usePalette();
   const text = describeSurf(state);
   if (text === null) return null;
-  const failed = state.phase === 'error' || state.phase === 'no-update';
+  const failed = state.phase === 'error' || state.phase === 'no-update' || state.phase === 'emergency-launch';
+
   return (
-    <View style={styles.row}>
-      {isBusy(state) && <ActivityIndicator color={palette.muted} />}
-      <Text style={[styles.text, { color: failed ? palette.danger : palette.text }]}>{text}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      {isBusy(state) ? <ActivityIndicator color={colors.tint as string} /> : null}
+      <Text
+        selectable
+        style={[
+          type.subhead,
+          {
+            flexShrink: 1,
+            color: failed ? colors.destructive : colors.label,
+          },
+        ]}
+      >
+        {text}
+      </Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  text: { flexShrink: 1, fontSize: 15, lineHeight: 21 },
-});

@@ -1,11 +1,15 @@
-export type Show = { readonly number: number; readonly name: string };
+export type Show = {
+  readonly number: number;
+  readonly name: string;
+  readonly tagline: string;
+};
 
 export const LINEUP: readonly Show[] = [
-  { number: 2, name: 'Dawn Patrol' },
-  { number: 4, name: 'Reef Report' },
-  { number: 7, name: 'Tide Tables Live' },
-  { number: 9, name: 'Big Wave Classics' },
-  { number: 11, name: 'Board Shop Hour' },
+  { number: 2, name: 'Dawn Patrol', tagline: 'Early morning glass-off conditions' },
+  { number: 4, name: 'Reef Report', tagline: 'Outer-reef buoy and swell telemetry' },
+  { number: 7, name: 'Tide Tables Live', tagline: 'Hourly coastal tide charts' },
+  { number: 9, name: 'Big Wave Classics', tagline: 'Archive sessions from the North Shore' },
+  { number: 11, name: 'Board Shop Hour', tagline: 'Fins, wax, and custom shapers' },
 ];
 
 // The remote wraps past either end of the lineup, like a TV.

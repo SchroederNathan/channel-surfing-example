@@ -3,29 +3,71 @@ name: PR preview channel
 on:
   pull_request:
     branches: ['main']
+    types: ['opened', 'reopened', 'synchronize']
 
 concurrency:
   group: pr-preview-${{ github.event.pull_request.number }}
   cancel_in_progress: true
 
 jobs:
-  publish_update:
-    name: Publish update to the PR channel
+  # Only publish to a platform that already has a matching native build on the production
+  # channel. A PR that changes native code gets no update until a new build exists.
+  fingerprint:
+    type: fingerprint
+    environment: production
+
+  find_build_ios:
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: ios
+      channel: production
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+
+  find_build_android:
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: android
+      channel: production
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+
+  publish_ios:
+    name: Publish iOS update to the PR channel
+    needs: [find_build_ios]
+    if: ${{ needs.find_build_ios.outputs.build_id }}
     type: update
+    environment: production
     env:
       EXPO_PUBLIC_PR_NUMBER: ${{ github.event.pull_request.number }}
       EXPO_PUBLIC_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
     params:
+      platform: ios
+      channel: pr-${{ github.event.pull_request.number }}
+      message: 'PR #${{ github.event.pull_request.number }} @ ${{ substring(github.event.pull_request.head.sha, 0, 7) }}: ${{ github.event.pull_request.title }}'
+
+  publish_android:
+    name: Publish Android update to the PR channel
+    needs: [find_build_android]
+    if: ${{ needs.find_build_android.outputs.build_id }}
+    type: update
+    environment: production
+    env:
+      EXPO_PUBLIC_PR_NUMBER: ${{ github.event.pull_request.number }}
+      EXPO_PUBLIC_COMMIT_SHA: ${{ github.event.pull_request.head.sha }}
+    params:
+      platform: android
       channel: pr-${{ github.event.pull_request.number }}
       message: 'PR #${{ github.event.pull_request.number }} @ ${{ substring(github.event.pull_request.head.sha, 0, 7) }}: ${{ github.event.pull_request.title }}'
 
   comment:
     name: Post QR code to the PR
-    needs: [publish_update]
+    after: [publish_ios, publish_android]
+    if: ${{ after.publish_ios.outputs.first_update_group_id || after.publish_android.outputs.first_update_group_id }}
     type: github-comment
     params:
       payload: |
-        ## 🏄 Channel `pr-${{ github.event.pull_request.number }}` is ready
+        ## Channel `pr-${{ github.event.pull_request.number }}` is ready
 
         Commit `${{ substring(github.event.pull_request.head.sha, 0, 7) }}` is live on the `pr-${{ github.event.pull_request.number }}` update channel.
 
@@ -37,4 +79,4 @@ jobs:
 
         No camera? Open the app, enter `${{ github.event.pull_request.number }}` in **Open a PR channel**, and tap **Go**.
 
-        [Update group on expo.dev](https://expo.dev/accounts/${{ account.name }}/projects/${{ app.slug }}/updates/${{ needs.publish_update.outputs.first_update_group_id }})
+        [Update group on expo.dev](https://expo.dev/accounts/${{ account.name }}/projects/${{ app.slug }}/updates/${{ after.publish_ios.outputs.first_update_group_id || after.publish_android.outputs.first_update_group_id }})

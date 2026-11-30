@@ -11,5 +11,6 @@ jobs:
   publish_update:
     name: Publish update to production
     type: update
+    environment: production
     params:
       channel: production

@@ -1,16 +1,18 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { useColors, useResolvedColorScheme } from '@/theme';
+
 export default function RootLayout() {
-  const scheme = useColorScheme();
+  const scheme = useResolvedColorScheme();
+  const colors = useColors();
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <StatusBar style="auto" />
+        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
@@ -18,6 +20,12 @@ export default function RootLayout() {
             options={{
               presentation: 'modal',
               title: 'Switching channel',
+              headerShadowVisible: false,
+              headerTintColor: colors.label as string,
+              headerTitleStyle: { color: colors.label },
+              ...(process.env.EXPO_OS === 'android'
+                ? { headerStyle: { backgroundColor: colors.systemBackground as string } }
+                : null),
             }}
           />
         </Stack>

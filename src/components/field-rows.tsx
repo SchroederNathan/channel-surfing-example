@@ -1,9 +1,11 @@
-import { Button, Column, Icon, Row, Spacer, Text, type IconProps } from '@expo/ui';
+import { Column, Icon, Row, Spacer, Text, type IconProps } from '@expo/ui';
 
+import { ActionRowButton } from '@/components/action-row-button';
 import {
   fullRowHitModifiers,
   fullRowWidthModifiers,
   fullRowWidthStyle,
+  testIdModifiers,
 } from '@/components/row-hit-modifiers';
 import { AppIcons } from '@/constants/icons';
 import { useCopy } from '@/hooks/use-copy';
@@ -57,15 +59,19 @@ export function KeyValueRow({
     >
       <Text textStyle={{ color: ui.label, fontSize: 15 }}>{label}</Text>
       {onInfo ? (
-        <Button variant="text" onPress={onInfo} testID={`${label.toLowerCase().replaceAll(' ', '-')}-info`}>
-          <Row alignment="center" style={{ paddingHorizontal: spacing.xs, paddingVertical: spacing.xxs }}>
-            <Icon name={AppIcons.info} size={15} color={ui.tint} />
-          </Row>
-        </Button>
+        <ActionRowButton
+          compact
+          onPress={onInfo}
+          testID={`${label.toLowerCase().replaceAll(' ', '-')}-info`}
+          accessibilityLabel={`About ${label.toLowerCase()}`}
+        >
+          <Icon name={AppIcons.info} size={16} color={ui.tint} />
+        </ActionRowButton>
       ) : null}
       <Spacer flexible />
       <Text
         testID={testID}
+        modifiers={testIdModifiers(testID)}
         numberOfLines={1}
         textStyle={{
           color: valueColor ?? ui.secondaryLabel,
@@ -86,6 +92,7 @@ export function CopyableRow({
   mono,
   copyable,
   color,
+  numberOfLines = 2,
   testID,
 }: {
   label: string;
@@ -93,6 +100,7 @@ export function CopyableRow({
   mono?: boolean;
   copyable?: boolean;
   color?: string;
+  numberOfLines?: number;
   testID?: string;
 }) {
   const ui = useUiColors();
@@ -116,19 +124,24 @@ export function CopyableRow({
         </Text>
         <Spacer flexible />
         {copyable ? (
-          <Button variant="text" onPress={() => copy(value)}>
+          <ActionRowButton
+            compact
+            onPress={() => copy(value)}
+            accessibilityLabel={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}
+          >
             <Row alignment="center" spacing={spacing.xs}>
               <Icon name={copied ? AppIcons.copied : AppIcons.copy} size={13} color={ui.tint} />
               <Text textStyle={{ color: ui.tint, fontSize: 14, fontWeight: '500' }}>
                 {copied ? 'Copied' : 'Copy'}
               </Text>
             </Row>
-          </Button>
+          </ActionRowButton>
         ) : null}
       </Row>
       <Text
         testID={testID}
-        numberOfLines={2}
+        modifiers={testIdModifiers(testID)}
+        numberOfLines={numberOfLines}
         textStyle={{
           color: color ?? ui.secondaryLabel,
           fontSize: 13,
@@ -169,7 +182,7 @@ export function NativeActionRow({
   const resolvedColor = disabled ? ui.tertiaryLabel : activeColor;
 
   return (
-    <Button variant="text" disabled={disabled} onPress={onPress} testID={testID}>
+    <ActionRowButton disabled={disabled} onPress={onPress} testID={testID}>
       <Row
         alignment="center"
         spacing={spacing.control}
@@ -189,6 +202,6 @@ export function NativeActionRow({
           </Text>
         ) : null}
       </Row>
-    </Button>
+    </ActionRowButton>
   );
 }

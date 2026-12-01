@@ -1,10 +1,11 @@
 import * as Updates from 'expo-updates';
 import { useCallback, useRef, useState } from 'react';
 
-import { BUILD_CHANNEL, type ChannelName } from '@/channel-surfing/channel';
+import type { ChannelName } from '@/channel-surfing/channel';
 import { describeError, describeNotAvailable } from '@/channel-surfing/describe';
 import {
   canRunUpdateActions,
+  embeddedChannel,
   reloadApp,
   runningChannel,
   unavailableActionsMessage,
@@ -20,7 +21,7 @@ export type SurfState =
   | { phase: 'emergency-launch'; channel: string; message: string }
   | { phase: 'error'; channel: string; message: string };
 
-export { runningChannel };
+export { embeddedChannel, runningChannel };
 
 export function isBusy(
   state: SurfState,
@@ -29,7 +30,10 @@ export function isBusy(
 }
 
 function restoreRunningChannel(): void {
-  const override = runningChannel ? { 'expo-channel-name': runningChannel } : null;
+  const override =
+    runningChannel && runningChannel !== embeddedChannel
+      ? { 'expo-channel-name': runningChannel }
+      : null;
   Updates.setUpdateRequestHeadersOverride(override);
 }
 
@@ -84,20 +88,30 @@ async function runSurfTo(target: string, emit: (state: SurfState) => void): Prom
 }
 
 async function runResetToBuildChannel(emit: (state: SurfState) => void): Promise<void> {
-  const label = "the build's own channel";
+  const label = embeddedChannel;
   if (!canRunUpdateActions) {
     emit({ phase: 'error', channel: label, message: unavailableActionsMessage() });
     return;
   }
 
+  const leavingOverride = runningChannel !== null && runningChannel !== embeddedChannel;
+
   try {
     Updates.setUpdateRequestHeadersOverride(null);
     emit({ phase: 'checking', channel: label, reset: true });
-    const check = await Updates.checkForUpdateAsync();
 
-    if (check.isAvailable || check.isRollBackToEmbedded) {
-      emit({ phase: 'downloading', channel: label, reset: true });
-      await Updates.fetchUpdateAsync();
+    try {
+      const check = await Updates.checkForUpdateAsync();
+      if (check.isAvailable || check.isRollBackToEmbedded) {
+        emit({ phase: 'downloading', channel: label, reset: true });
+        await Updates.fetchUpdateAsync();
+      }
+    } catch (networkError) {
+      // If leaving an overridden PR channel while offline, still reload onto the cleared
+      // override so the user is never trapped on a PR preview without network access.
+      if (!leavingOverride) {
+        throw networkError;
+      }
     }
 
     if (Updates.isEmergencyLaunch) {
@@ -114,6 +128,7 @@ async function runResetToBuildChannel(emit: (state: SurfState) => void): Promise
     emit({ phase: 'reloading', channel: label, reset: true });
     await reloadApp();
   } catch (error) {
+    restoreRunningChannel();
     emit({ phase: 'error', channel: label, message: describeError(error) });
   }
 }
@@ -121,36 +136,59 @@ async function runResetToBuildChannel(emit: (state: SurfState) => void): Promise
 export function useChannelSurf() {
   const [state, setState] = useState<SurfState>({ phase: 'idle' });
   const inFlight = useRef(false);
+  const queuedDeepLink = useRef<ChannelName | null>(null);
 
-  const surfTo = useCallback((channel: string) => {
-    if (inFlight.current) return;
+  const runTask = useCallback((initialTask: () => Promise<void>) => {
+    if (inFlight.current) return false;
     inFlight.current = true;
-    runSurfTo(channel, setState).finally(() => {
-      inFlight.current = false;
-    });
+    (async () => {
+      try {
+        await initialTask();
+        while (queuedDeepLink.current) {
+          const next = queuedDeepLink.current;
+          queuedDeepLink.current = null;
+          if (next === embeddedChannel && Updates.channel !== embeddedChannel) {
+            await runResetToBuildChannel(setState);
+          } else {
+            await runSurfTo(next, setState);
+          }
+        }
+      } finally {
+        inFlight.current = false;
+      }
+    })();
+    return true;
   }, []);
 
   const resetToBuildChannel = useCallback(() => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    runResetToBuildChannel(setState).finally(() => {
-      inFlight.current = false;
-    });
-  }, []);
+    runTask(() => runResetToBuildChannel(setState));
+  }, [runTask]);
+
+  const surfTo = useCallback(
+    (channel: string) => {
+      if (channel === embeddedChannel && Updates.channel !== embeddedChannel) {
+        resetToBuildChannel();
+      } else {
+        runTask(() => runSurfTo(channel, setState));
+      }
+    },
+    [resetToBuildChannel, runTask],
+  );
 
   const surfDeepLink = useCallback(
     (channel: ChannelName) => {
-      if (channel === BUILD_CHANNEL && Updates.channel !== BUILD_CHANNEL) {
-        resetToBuildChannel();
-      } else {
-        surfTo(channel);
+      if (inFlight.current) {
+        queuedDeepLink.current = channel;
+        return;
       }
+      surfTo(channel);
     },
-    [resetToBuildChannel, surfTo],
+    [surfTo],
   );
 
   const clearState = useCallback(() => {
     if (!inFlight.current) {
+      queuedDeepLink.current = null;
       setState({ phase: 'idle' });
     }
   }, []);

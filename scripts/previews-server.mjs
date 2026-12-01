@@ -5,6 +5,7 @@
 //   node --env-file=.env.local scripts/previews-server.mjs
 //   EXPO_TOKEN=<robot-token> node --env-file=.env.local scripts/previews-server.mjs
 import { execFile } from 'node:child_process';
+import { timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -14,6 +15,13 @@ const token = process.env.PREVIEWS_API_TOKEN;
 const port = Number(process.env.PORT ?? 3000);
 const pageSize = 25;
 const projectDir = fileURLToPath(new URL('..', import.meta.url));
+
+function isAuthorized(headerValue) {
+  if (!token || typeof headerValue !== 'string') return false;
+  const expected = Buffer.from(`Bearer ${token}`);
+  const provided = Buffer.from(headerValue);
+  return expected.length === provided.length && timingSafeEqual(expected, provided);
+}
 
 async function listChannels() {
   const channels = [];
@@ -26,7 +34,14 @@ async function listChannels() {
     );
 
     const { currentPage } = JSON.parse(stdout);
-    channels.push(...currentPage);
+    for (const entry of currentPage) {
+      channels.push({
+        id: entry.id,
+        name: entry.name,
+        createdAt: entry.createdAt,
+        updatedAt: entry.updatedAt,
+      });
+    }
 
     if (currentPage.length < pageSize) {
       return channels;
@@ -35,13 +50,20 @@ async function listChannels() {
 }
 
 const server = createServer(async (req, res) => {
-  const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
-  if (req.method !== 'GET' || url.pathname !== '/previews') {
+  let pathname = '/';
+  try {
+    pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+  } catch {
+    res.writeHead(400).end();
+    return;
+  }
+
+  if (req.method !== 'GET' || pathname !== '/previews') {
     res.writeHead(404).end();
     return;
   }
 
-  if (!token || req.headers.authorization !== `Bearer ${token}`) {
+  if (!isAuthorized(req.headers.authorization)) {
     res.writeHead(401).end();
     return;
   }

@@ -13,21 +13,37 @@ import {
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 
 import { runningChannel } from '@/channel-surfing/updates';
+import { ActionRowButton } from '@/components/action-row-button';
 import { LeadingIconSlot, NativeActionRow } from '@/components/field-rows';
 import {
+  fieldGroupModifiers,
+  filledButtonModifiers,
+  flexibleRowItemModifiers,
   fullRowHitModifiers,
   fullRowWidthModifiers,
   fullRowWidthStyle,
+  testIdModifiers,
+  textInputModifiers,
 } from '@/components/row-hit-modifiers';
 import { AppIcons } from '@/constants/icons';
 import { previewInfo } from '@/preview-info';
 import { LINEUP, stepChannel, toggleFavorite, tuneTo } from '@/remote/lineup';
-import { colors, monoFont, spacing, useAdaptiveLayout, useUiColors, variantAccent } from '@/theme';
+import {
+  monoFont,
+  spacing,
+  useAdaptiveLayout,
+  useColors,
+  useResolvedColorScheme,
+  useUiColors,
+  variantAccent,
+} from '@/theme';
 
 export function RemoteScreen() {
+  const scheme = useResolvedColorScheme();
+  const colors = useColors();
   const ui = useUiColors();
   const { isWide, maxContentWidth } = useAdaptiveLayout();
   const tuneInputRef = useRef<TextInputRef>(null);
@@ -66,6 +82,8 @@ export function RemoteScreen() {
   }
 
   function tune() {
+    tuneInputRef.current?.blur();
+    Keyboard.dismiss();
     const result = tuneTo(tuneInput);
     if (result.ok) {
       surfTo(result.index);
@@ -107,6 +125,7 @@ export function RemoteScreen() {
       >
         <Text
           testID="now-playing-channel"
+          modifiers={testIdModifiers('now-playing-channel')}
           textStyle={{
             color: accent.accent,
             fontSize: 28,
@@ -116,9 +135,10 @@ export function RemoteScreen() {
         >
           {`CH ${show.number}`}
         </Text>
-        <Column alignment="start" spacing={spacing.xs}>
+        <Column alignment="start" spacing={spacing.xs} modifiers={flexibleRowItemModifiers}>
           <Text
             testID="now-playing-show"
+            modifiers={testIdModifiers('now-playing-show')}
             textStyle={{ color: ui.label, fontSize: 18, fontWeight: '600' }}
           >
             {show.name}
@@ -127,7 +147,7 @@ export function RemoteScreen() {
             {show.tagline}
           </Text>
         </Column>
-        <Spacer flexible />
+        {process.env.EXPO_OS === 'android' ? null : <Spacer flexible />}
         {isFavorite ? <Icon name={AppIcons.starFilled} size={18} color={ui.warning} /> : null}
       </Row>
 
@@ -168,9 +188,16 @@ export function RemoteScreen() {
           returnKeyType="go"
           onChangeText={setTuneInput}
           onSubmitEditing={tune}
+          style={{ paddingVertical: 10 }}
+          modifiers={textInputModifiers('Channel number')}
           textStyle={{ color: ui.label, fontSize: 16 }}
         />
-        <Button variant="filled" label="Tune" onPress={tune} />
+        <Button
+          variant="filled"
+          label="Tune"
+          modifiers={filledButtonModifiers}
+          onPress={tune}
+        />
       </Row>
       {tuneMessage !== null ? (
         <Row
@@ -178,7 +205,11 @@ export function RemoteScreen() {
           style={{ ...fullRowWidthStyle, paddingVertical: spacing.xs }}
           modifiers={fullRowWidthModifiers}
         >
-          <Text testID="tune-message" textStyle={{ color: ui.destructive, fontSize: 14 }}>
+          <Text
+            testID="tune-message"
+            modifiers={testIdModifiers('tune-message')}
+            textStyle={{ color: ui.destructive, fontSize: 14 }}
+          >
             {tuneMessage}
           </Text>
         </Row>
@@ -202,9 +233,9 @@ export function RemoteScreen() {
             const entryIndex = LINEUP.findIndex((entry) => entry.number === number);
             const entry = LINEUP[entryIndex];
             return (
-              <Button
+              <ActionRowButton
                 key={number}
-                variant="text"
+                testID={`favorite-${number}`}
                 onPress={() => entryIndex !== -1 && surfTo(entryIndex)}
               >
                 <Row
@@ -214,7 +245,7 @@ export function RemoteScreen() {
                   modifiers={fullRowHitModifiers}
                 >
                   <LeadingIconSlot name={AppIcons.starFilled} size={18} color={ui.warning} />
-                  <Text testID={`favorite-${number}`} textStyle={{ color: ui.label, fontSize: 16 }}>
+                  <Text textStyle={{ color: ui.label, fontSize: 16 }}>
                     {`CH ${number} · ${entry?.name ?? ''}`}
                   </Text>
                   <Spacer flexible />
@@ -222,7 +253,7 @@ export function RemoteScreen() {
                     <Icon name={AppIcons.active} size={16} color={ui.tint} />
                   ) : null}
                 </Row>
-              </Button>
+              </ActionRowButton>
             );
           })
         )}
@@ -232,7 +263,7 @@ export function RemoteScreen() {
         {LINEUP.map((entry, entryIndex) => {
           const active = entryIndex === index;
           return (
-            <Button key={entry.number} variant="text" onPress={() => surfTo(entryIndex)}>
+            <ActionRowButton key={entry.number} onPress={() => surfTo(entryIndex)}>
               <Row
                 alignment="center"
                 spacing={spacing.control}
@@ -249,7 +280,7 @@ export function RemoteScreen() {
                 >
                   {`CH ${String(entry.number).padStart(2, '0')}`}
                 </Text>
-                <Column alignment="start" spacing={spacing.xs}>
+                <Column alignment="start" spacing={spacing.xs} modifiers={flexibleRowItemModifiers}>
                   <Text
                     textStyle={{
                       color: active ? ui.tint : ui.label,
@@ -263,10 +294,10 @@ export function RemoteScreen() {
                     {entry.tagline}
                   </Text>
                 </Column>
-                <Spacer flexible />
+                {process.env.EXPO_OS === 'android' ? null : <Spacer flexible />}
                 {active ? <Icon name={AppIcons.active} size={18} color={ui.tint} /> : null}
               </Row>
-            </Button>
+            </ActionRowButton>
           );
         })}
       </FieldGroup.Section>
@@ -285,16 +316,16 @@ export function RemoteScreen() {
             alignSelf: 'center',
           }}
         >
-          <Host style={{ flex: 1 }}>
-            <FieldGroup>
+          <Host style={{ flex: 1 }} colorScheme={scheme} seedColor={accent.accent}>
+            <FieldGroup modifiers={fieldGroupModifiers}>
               {previewSection}
               {nowPlayingSection}
               {tuneSection}
             </FieldGroup>
           </Host>
           <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />
-          <Host style={{ flex: 1 }}>
-            <FieldGroup>{guideSections}</FieldGroup>
+          <Host style={{ flex: 1 }} colorScheme={scheme} seedColor={accent.accent}>
+            <FieldGroup modifiers={fieldGroupModifiers}>{guideSections}</FieldGroup>
           </Host>
         </View>
       </View>
@@ -302,8 +333,8 @@ export function RemoteScreen() {
   }
 
   return (
-    <Host style={{ flex: 1 }}>
-      <FieldGroup>
+    <Host style={{ flex: 1 }} colorScheme={scheme} seedColor={accent.accent}>
+      <FieldGroup modifiers={fieldGroupModifiers}>
         {previewSection}
         {nowPlayingSection}
         {tuneSection}

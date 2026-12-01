@@ -2,9 +2,16 @@ import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { Appearance } from 'react-native';
 
+import { BUILD_CHANNEL } from '@/channel-surfing/channel';
 import { describeRuntimePolicy } from '@/channel-surfing/describe';
 
 export const runningChannel: string | null = Updates.channel || null;
+
+// The channel embedded in the installed binary's config (falls back to BUILD_CHANNEL).
+export const embeddedChannel: string =
+  (typeof Constants.expoConfig?.updates?.requestHeaders?.['expo-channel-name'] === 'string' &&
+    Constants.expoConfig.updates.requestHeaders['expo-channel-name']) ||
+  BUILD_CHANNEL;
 
 export const canRunUpdateActions: boolean = Updates.isEnabled && !__DEV__;
 

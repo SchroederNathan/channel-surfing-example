@@ -5,8 +5,9 @@ import { gateway } from 'ai';
 
 // CI sets E2E_IOS_BUILD_ID to an iOS Simulator build from Expo Build. Expo Simulators
 // installs that build on a hosted simulator. Without it, the tests use a local simulator
-// that already has a release build installed.
+// that already has a release build installed (pin one with E2E_IOS_DEVICE if several are booted).
 const iosBuildId = process.env.E2E_IOS_BUILD_ID;
+const iosDevice = process.env.E2E_IOS_DEVICE;
 
 export default {
   agents: {
@@ -27,7 +28,11 @@ export default {
       name: 'ios',
       engine: mobile({
         platform: 'ios',
-        ...(iosBuildId ? { device: expoSimulators({ buildId: iosBuildId, device: 'iPhone 17', maxDurationMinutes: 30 }), videoTouches: false } : {}),
+        ...(iosBuildId
+          ? { device: expoSimulators({ buildId: iosBuildId, device: 'iPhone 17', maxDurationMinutes: 30 }), videoTouches: false }
+          : iosDevice
+            ? { device: iosDevice }
+            : {}),
       }),
       app: { bundleId: 'com.nathanschroeder.channelsurfing' },
     },

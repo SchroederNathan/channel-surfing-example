@@ -20,7 +20,7 @@ describe('screens', { tags: ['screens'] }, () => {
 
   test('remote', async ({ app, screen }) => {
     await app.open();
-    await screen.getByRole('button', 'Remote').tap();
+    await screen.getByRole('tab', 'Remote').tap();
     await expect(screen.getByTestId('now-playing-channel')).toHaveText('CH 2');
     await expect(screen).toHaveScreenshot('remote.png');
   });

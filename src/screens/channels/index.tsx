@@ -16,23 +16,36 @@ import Constants from 'expo-constants';
 import { router, Stack } from 'expo-router';
 import * as Updates from 'expo-updates';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 
-import { prChannel } from '@/channel-surfing/channel';
+import { parsePrInput } from '@/channel-surfing/channel';
 import { describeSource, formatDate, formatManifest, orNone } from '@/channel-surfing/describe';
 import { describeSurf, isBusy, runningChannel, useChannelSurf } from '@/channel-surfing/surf';
 import { canRunUpdateActions, configuredRuntimePolicyExplanation } from '@/channel-surfing/updates';
 import { useChannels, type ChannelListState } from '@/channel-surfing/use-channels';
 import { useUpdateActions } from '@/channel-surfing/use-update-actions';
+import { ActionRowButton } from '@/components/action-row-button';
 import { CopyableRow, KeyValueRow, NativeActionRow } from '@/components/field-rows';
 import {
+  fieldGroupModifiers,
+  filledButtonModifiers,
+  flexibleRowItemModifiers,
   fullRowWidthModifiers,
   fullRowWidthStyle,
   multilineTextModifiers,
+  textInputModifiers,
 } from '@/components/row-hit-modifiers';
 import { AppIcons } from '@/constants/icons';
 import { previewInfo } from '@/preview-info';
-import { colors, monoFont, spacing, useAdaptiveLayout, useUiColors, variantAccent } from '@/theme';
+import {
+  monoFont,
+  spacing,
+  useAdaptiveLayout,
+  useColors,
+  useResolvedColorScheme,
+  useUiColors,
+  variantAccent,
+} from '@/theme';
 
 const HEADER_ICON_SLOT_WIDTH = 36;
 
@@ -64,6 +77,8 @@ function actionsFooter(): string {
 }
 
 export function ChannelsScreen() {
+  const scheme = useResolvedColorScheme();
+  const colors = useColors();
   const ui = useUiColors();
   const { isWide, maxContentWidth } = useAdaptiveLayout();
   const prInputRef = useRef<TextInputRef>(null);
@@ -108,20 +123,25 @@ export function ChannelsScreen() {
   const busy = isChecking || isDownloading || isRestarting || isBusy(surfState);
   const progressPercent = downloadProgress == null ? null : `${Math.round(downloadProgress * 100)}%`;
   const lastError = checkError?.message ?? downloadError?.message;
-  const typedChannel = /^\d+$/.test(prInput.trim()) ? prChannel(Number(prInput.trim())) : null;
+  const typedChannel = parsePrInput(prInput);
   const sourceLabel = describeSource(currentlyRunning, Updates.isEnabled, __DEV__);
 
   const surfMessage = describeSurf(surfState);
   const surfFailed =
     surfState.phase === 'error' || surfState.phase === 'no-update' || surfState.phase === 'emergency-launch';
-  const activeFeedback = surfMessage
-    ? { message: surfMessage, isError: surfFailed, busy: isBusy(surfState), clear: clearSurfState }
-    : notice
-      ? { message: notice.message, isError: notice.kind === 'error', busy: false, clear: clearNotice }
-      : null;
+
+  const headerTitle = pr
+    ? `PR #${pr.prNumber} preview`
+    : runningChannel
+      ? `Channel "${runningChannel}"`
+      : __DEV__
+        ? 'Development build'
+        : 'Updates disabled';
 
   function openTypedChannel() {
     if (!typedChannel) return;
+    prInputRef.current?.blur();
+    Keyboard.dismiss();
     prInputRef.current?.clear();
     setPrInput('');
     router.push({ pathname: '/surf', params: { channel: typedChannel } });
@@ -156,10 +176,8 @@ export function ChannelsScreen() {
           <Icon name={pr ? AppIcons.channel : AppIcons.active} size={18} color={ui.onAccent} />
           <Spacer flexible />
         </Column>
-        <Column alignment="start" spacing={spacing.xs}>
-          <Text textStyle={{ color: ui.label, fontSize: 17, fontWeight: '600' }}>
-            {pr ? `PR #${pr.prNumber} preview` : runningChannel ? `Channel "${runningChannel}"` : 'Production'}
-          </Text>
+        <Column alignment="start" spacing={spacing.xs} modifiers={flexibleRowItemModifiers}>
+          <Text textStyle={{ color: ui.label, fontSize: 17, fontWeight: '600' }}>{headerTitle}</Text>
           <Text textStyle={{ color: ui.secondaryLabel, fontSize: 14 }}>
             {pr
               ? `Commit ${pr.commitSha?.slice(0, 7) ?? 'unknown'} · ${runningChannel ?? `pr-${pr.prNumber}`}`
@@ -177,29 +195,6 @@ export function ChannelsScreen() {
       />
     </FieldGroup.Section>
   );
-
-  const feedbackSection = activeFeedback ? (
-    <FieldGroup.Section title="Status">
-      <Column
-        alignment="start"
-        spacing={spacing.control}
-        style={{ ...fullRowWidthStyle, paddingVertical: spacing.xs }}
-        modifiers={fullRowWidthModifiers}
-      >
-        <Text
-          textStyle={{
-            color: activeFeedback.isError ? ui.destructive : ui.label,
-            fontSize: 15,
-          }}
-        >
-          {activeFeedback.message}
-        </Text>
-        {!activeFeedback.busy ? (
-          <Button variant="text" label="Dismiss" onPress={activeFeedback.clear} />
-        ) : null}
-      </Column>
-    </FieldGroup.Section>
-  ) : null;
 
   const openPrSection = (
     <FieldGroup.Section title="Open a PR channel" testID="open-pr-section">
@@ -224,12 +219,15 @@ export function ChannelsScreen() {
           returnKeyType="go"
           onChangeText={setPrInput}
           onSubmitEditing={openTypedChannel}
+          style={{ paddingVertical: 10 }}
+          modifiers={textInputModifiers('PR number')}
           textStyle={{ color: ui.label, fontSize: 16 }}
         />
         <Button
           variant="filled"
           label="Go"
           disabled={typedChannel === null}
+          modifiers={filledButtonModifiers}
           onPress={openTypedChannel}
         />
       </Row>
@@ -282,6 +280,28 @@ export function ChannelsScreen() {
             disabled={busy || !canRunUpdateActions}
             onPress={resetToBuildChannel}
           />
+          {surfMessage ? (
+            <Column
+              alignment="start"
+              spacing={spacing.sm}
+              style={{ ...fullRowWidthStyle, paddingVertical: spacing.xs }}
+              modifiers={fullRowWidthModifiers}
+            >
+              <Text
+                textStyle={{
+                  color: surfFailed ? ui.destructive : ui.label,
+                  fontSize: 14,
+                }}
+              >
+                {surfMessage}
+              </Text>
+              {!isBusy(surfState) ? (
+                <ActionRowButton compact onPress={clearSurfState} accessibilityLabel="Dismiss channel status">
+                  <Text textStyle={{ color: ui.tint, fontSize: 15, fontWeight: '500' }}>Dismiss</Text>
+                </ActionRowButton>
+              ) : null}
+            </Column>
+          ) : null}
         </FieldGroup.Section>
       ) : null}
     </>
@@ -313,6 +333,26 @@ export function ChannelsScreen() {
         disabled={busy || !canRunUpdateActions}
         onPress={reload}
       />
+      {notice ? (
+        <Column
+          alignment="start"
+          spacing={spacing.sm}
+          style={{ ...fullRowWidthStyle, paddingVertical: spacing.xs }}
+          modifiers={fullRowWidthModifiers}
+        >
+          <Text
+            textStyle={{
+              color: notice.kind === 'error' ? ui.destructive : ui.label,
+              fontSize: 14,
+            }}
+          >
+            {notice.message}
+          </Text>
+          <ActionRowButton compact onPress={clearNotice} accessibilityLabel="Dismiss update notice">
+            <Text textStyle={{ color: ui.tint, fontSize: 15, fontWeight: '500' }}>Dismiss</Text>
+          </ActionRowButton>
+        </Column>
+      ) : null}
     </FieldGroup.Section>
   );
 
@@ -406,6 +446,8 @@ export function ChannelsScreen() {
               label="Last error"
               value={orNone(lastError)}
               color={lastError ? ui.destructive : undefined}
+              copyable={Boolean(lastError)}
+              numberOfLines={4}
             />
           </Column>
 
@@ -511,10 +553,18 @@ export function ChannelsScreen() {
           </Column>
         </Column>
 
-        <Button variant="filled" onPress={() => setGuideSheetOpen(false)}>
-          <Row alignment="center" style={{ ...fullRowWidthStyle, paddingVertical: spacing.xs }} modifiers={fullRowWidthModifiers}>
+        <Button
+          variant="filled"
+          modifiers={filledButtonModifiers}
+          onPress={() => setGuideSheetOpen(false)}
+        >
+          <Row
+            alignment="center"
+            style={{ ...fullRowWidthStyle, paddingVertical: spacing.xs }}
+            modifiers={fullRowWidthModifiers}
+          >
             <Spacer flexible />
-            <Text textStyle={{ color: ui.onAccent, fontSize: 16, fontWeight: '600' }}>Done</Text>
+            <Text textStyle={{ fontSize: 16, fontWeight: '600' }}>Done</Text>
             <Spacer flexible />
           </Row>
         </Button>
@@ -535,10 +585,9 @@ export function ChannelsScreen() {
               alignSelf: 'center',
             }}
           >
-            <Host style={{ flex: 1 }}>
-              <FieldGroup>
+            <Host style={{ flex: 1 }} colorScheme={scheme} seedColor={accent.accent}>
+              <FieldGroup modifiers={fieldGroupModifiers}>
                 {headerSection}
-                {feedbackSection}
                 {openPrSection}
                 {channelsAndResetSections}
                 {actionsSection}
@@ -546,8 +595,8 @@ export function ChannelsScreen() {
               {guideSheet}
             </Host>
             <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />
-            <Host style={{ flex: 1 }}>
-              <FieldGroup>
+            <Host style={{ flex: 1 }} colorScheme={scheme} seedColor={accent.accent}>
+              <FieldGroup modifiers={fieldGroupModifiers}>
                 {runningNowSection}
                 {diagnosticsSection}
               </FieldGroup>
@@ -555,10 +604,9 @@ export function ChannelsScreen() {
           </View>
         </View>
       ) : (
-        <Host style={{ flex: 1 }}>
-          <FieldGroup>
+        <Host style={{ flex: 1 }} colorScheme={scheme} seedColor={accent.accent}>
+          <FieldGroup modifiers={fieldGroupModifiers}>
             {headerSection}
-            {feedbackSection}
             {openPrSection}
             {runningNowSection}
             {channelsAndResetSections}
@@ -571,7 +619,11 @@ export function ChannelsScreen() {
 
       {process.env.EXPO_OS === 'ios' ? (
         <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button icon="info.circle" onPress={() => setGuideSheetOpen(true)} />
+          <Stack.Toolbar.Button
+            icon="info.circle"
+            accessibilityLabel="Channel surfing guide"
+            onPress={() => setGuideSheetOpen(true)}
+          />
         </Stack.Toolbar>
       ) : null}
     </>

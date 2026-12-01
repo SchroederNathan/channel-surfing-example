@@ -57,6 +57,12 @@ test('describes runtime policies and fallback values', () => {
     'The runtime version is set by hand. An update only reaches a build with exactly this runtime version.',
   );
   equal(describeError(new Error('boom')), 'boom');
+  equal(
+    describeError(
+      new Error("Call to function 'ExpoUpdates.checkForUpdateAsync' has been rejected.\n→ Caused by: HTTP 404: No channel"),
+    ),
+    'HTTP 404: No channel',
+  );
   equal(describeError('oops'), 'oops');
   equal(orNone(null), 'None');
   equal(orNone(''), 'None');

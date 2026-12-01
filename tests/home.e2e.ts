@@ -11,7 +11,7 @@ test('home shows the channel details and the PR channel form', async ({ app, scr
 
 test('home switches to the remote tab', async ({ app, screen }) => {
   await app.open();
-  await screen.getByRole('button', 'Remote').tap();
+  await screen.getByRole('tab', 'Remote').tap();
   await expect(screen.getByTestId('now-playing-channel')).toHaveText('CH 2');
   await expect(screen.getByTestId('now-playing-show')).toHaveText('Dawn Patrol');
 });

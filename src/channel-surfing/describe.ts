@@ -1,5 +1,12 @@
 export function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  const raw = error instanceof Error ? error.message : String(error);
+  // Android Expo Modules wrap native errors with "Call to function '...' has been rejected.\n→ Caused by: ...".
+  const causedBy = raw.indexOf('→ Caused by:');
+  if (causedBy !== -1) {
+    const unwrapped = raw.slice(causedBy + '→ Caused by:'.length).trim();
+    if (unwrapped.length > 0) return unwrapped;
+  }
+  return raw;
 }
 
 export function describeNotAvailable(reason?: string): string {

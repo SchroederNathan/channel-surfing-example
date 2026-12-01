@@ -1,8 +1,10 @@
 import { Stack } from 'expo-router/stack';
 
-import { colors } from '@/theme';
+import { useColors } from '@/theme';
 
 export default function ChannelsLayout() {
+  const colors = useColors();
+
   return (
     <Stack
       screenOptions={{
@@ -14,6 +16,9 @@ export default function ChannelsLayout() {
         headerLargeTitleEnabled: true,
         headerBlurEffect: 'none',
         headerBackButtonDisplayMode: 'minimal',
+        ...(process.env.EXPO_OS === 'android'
+          ? { headerStyle: { backgroundColor: colors.systemBackground as string } }
+          : null),
       }}
     >
       <Stack.Screen name="index" options={{ title: 'Channel Surfing' }} />
